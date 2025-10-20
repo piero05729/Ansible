@@ -1,0 +1,73 @@
+---
+- name: Configurar actualizaciones automáticas y aplicar al shutdown
+  hosts: lab
+  become: yes
+
+  tasks:
+    - name: Instalar unattended-upgrades y apt-listchanges
+      ansible.builtin.apt:
+        name:
+          - unattended-upgrades
+          - apt-listchanges
+        state: present
+        update_cache: yes
+
+    - name: Habilitar unattended-upgrades
+      ansible.builtin.apt:
+        name: unattended-upgrades
+        state: present
+
+    - name: Asegurar que unattended-upgrades está habilitado (config)
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Crear script que aplicará actualizaciones durante shutdown
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/apply-updates-on-shutdown.sh
+        content: |
+          #!/bin/bash
+          /usr/bin/apt-get update
+          /usr/bin/apt-get -y upgrade
+          /usr/bin/apt-get -y autoremove
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Crear service systemd para ejecutar script en apagado
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/apply-updates-on-shutdown.service
+        content: |
+          [Unit]
+          Description=Apply apt updates on shutdown
+          DefaultDependencies=no
+          Before=shutdown.target reboot.target halt.target
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          Type=oneshot
+          ExecStart=/bin/true
+          ExecStop=/usr/local/sbin/apply-updates-on-shutdown.sh
+          RemainAfterExit=yes
+
+          [Install]
+          WantedBy=multi-user.target
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Recargar systemd
+      ansible.builtin.systemd:
+        daemon_reload: yes
+
+    - name: Habilitar el servicio
+      ansible.builtin.systemd:
+        name: apply-updates-on-shutdown.service
+        enabled: yes
+        state: started

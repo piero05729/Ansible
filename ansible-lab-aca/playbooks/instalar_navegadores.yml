@@ -1,0 +1,62 @@
+---
+- name: Instalar navegadores en Ubuntu
+  hosts: lab
+  become: yes
+  vars:
+    tmp_debs_dir: /tmp/ansible_debs
+
+  tasks:
+    - name: Instalar dependencias básicas
+      ansible.builtin.apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - gnupg
+          - lsb-release
+        state: present
+        update_cache: yes
+
+    # ---- Google Chrome ----
+    - name: Añadir llave de Google
+      ansible.builtin.apt_key:
+        url: https://dl.google.com/linux/linux_signing_key.pub
+        state: present
+
+    - name: Añadir repo de Google Chrome
+      ansible.builtin.apt_repository:
+        repo: "deb [arch=amd64] http://dl.google.com/linux/chrome/deb/ stable main"
+        state: present
+
+    # ---- Brave ----
+    - name: Añadir llave de Brave
+      ansible.builtin.apt_key:
+        url: https://brave-browser-apt-release.s3.brave.com/brave-core.asc
+        state: present
+
+    - name: Añadir repo de Brave
+      ansible.builtin.apt_repository:
+        repo: "deb [arch=amd64] https://brave-browser-apt-release.s3.brave.com/ stable main"
+        state: present
+
+    # ---- Opera ----
+    - name: Añadir llave de Opera
+      ansible.builtin.apt_key:
+        url: https://deb.opera.com/archive.key
+        state: present
+
+    - name: Añadir repo de Opera
+      ansible.builtin.apt_repository:
+        repo: "deb https://deb.opera.com/opera-stable/ stable non-free"
+        state: present
+
+    - name: Actualizar cache apt
+      ansible.builtin.apt:
+        update_cache: yes
+
+    - name: Instalar navegadores (chrome, brave, opera)
+      ansible.builtin.apt:
+        name:
+          - google-chrome-stable
+          - brave-browser
+          - opera-stable
+        state: present

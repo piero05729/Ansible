@@ -1,0 +1,105 @@
+---
+# ========================================
+# INSTALACIÓN DE SOFTWARE PARA GAME CENTER
+# ========================================
+- name: Instalar software de gaming y entretenimiento
+  hosts: clientes,admin
+  become: yes
+  vars:
+    steam_deb_url: "https://steamcdn-a.akamaihd.net/client/installer/steam.deb"
+    discord_deb_url: "https://discord.com/api/download?platform=linux&format=deb"
+
+  tasks:
+    # ---- Repositorios y dependencias ----
+    - name: Instalar dependencias para gaming
+      ansible.builtin.apt:
+        name:
+          - wget
+          - curl
+          - software-properties-common
+          - apt-transport-https
+          - ca-certificates
+          - gnupg
+          - lsb-release
+          - mesa-utils
+          - vulkan-tools
+        state: present
+        update_cache: yes
+
+    # ---- Steam ----
+    - name: Descargar Steam .deb
+      ansible.builtin.get_url:
+        url: "{{ steam_deb_url }}"
+        dest: /tmp/steam.deb
+        mode: '0644'
+
+    - name: Instalar Steam
+      ansible.builtin.apt:
+        deb: /tmp/steam.deb
+        state: present
+
+    # ---- Discord ----
+    - name: Descargar Discord .deb
+      ansible.builtin.get_url:
+        url: "{{ discord_deb_url }}"
+        dest: /tmp/discord.deb
+        mode: '0644'
+
+    - name: Instalar Discord
+      ansible.builtin.apt:
+        deb: /tmp/discord.deb
+        state: present
+
+    # ---- Lutris (gestor de juegos) ----
+    - name: Añadir repositorio de Lutris
+      ansible.builtin.apt_repository:
+        repo: "ppa:lutris-team/lutris"
+        state: present
+
+    - name: Instalar Lutris
+      ansible.builtin.apt:
+        name: lutris
+        state: present
+        update_cache: yes
+
+    # ---- Emuladores ----
+    - name: Instalar emuladores populares
+      ansible.builtin.apt:
+        name:
+          - retroarch          # Emulador multi-sistema
+          - pcsx2             # PlayStation 2
+          - dolphin-emu       # GameCube/Wii
+          - mupen64plus-qt    # Nintendo 64
+        state: present
+
+    # ---- Herramientas de sistema ----
+    - name: Instalar herramientas del sistema
+      ansible.builtin.apt:
+        name:
+          - htop              # Monitor de procesos
+          - neofetch          # Info del sistema
+          - tree              # Visualizar directorios
+          - unzip             # Descompresor
+          - p7zip-full        # Soporte 7zip
+          - git               # Control de versiones
+        state: present
+
+    # ---- Limpiar archivos temporales ----
+    - name: Limpiar archivos .deb descargados
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/steam.deb
+        - /tmp/discord.deb
+
+    - name: Mostrar software instalado
+      ansible.builtin.debug:
+        msg: |
+          ✅ Software de gaming instalado:
+          - Steam (plataforma de juegos)
+          - Discord (comunicación)
+          - Lutris (gestor de juegos)
+          - RetroArch (emulador multi-sistema)
+          - Emuladores: PCSX2, Dolphin, Mupen64Plus
+          - Herramientas del sistema

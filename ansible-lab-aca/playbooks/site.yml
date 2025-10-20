@@ -1,0 +1,33 @@
+---
+# ========================================
+# PLAYBOOK PRINCIPAL - GAME CENTER
+# Configuración completa del laboratorio
+# ========================================
+
+- name: " PASO 1: Configurar red del Game Center"
+  import_playbook: configurar_red_gamecenter.yml
+  tags: ['red', 'network']
+
+- name: " PASO 2: Crear usuarios y grupos"
+  import_playbook: crear_usuarios.yml
+  tags: ['usuarios', 'users']
+
+- name: " PASO 3: Instalar navegadores web"
+  import_playbook: instalar_navegadores.yml
+  tags: ['navegadores', 'browsers']
+
+- name: " PASO 4: Instalar suite ofimática"
+  import_playbook: instalar_ofimatica.yml
+  tags: ['ofimatica', 'office']
+
+- name: " PASO 5: Instalar software de gaming"
+  import_playbook: instalar_software_gaming.yml
+  tags: ['gaming', 'games']
+
+- name: " PASO 6: Configurar actualizaciones automáticas"
+  import_playbook: actualizar_shutdown.yml
+  tags: ['updates', 'actualizaciones']
+
+# Ejemplo de uso con tags:
+# ansible-playbook site.yml --tags "usuarios,gaming"
+# ansible-playbook site.yml --skip-tags "red"

@@ -1,0 +1,32 @@
+---
+- name: Crear grupos y usuarios en PCs del laboratorio
+  hosts: lab
+  become: yes
+
+  vars:
+    # Define aquí tus usuarios en una lista
+    usuarios:
+      - { name: "cliente01", comment: "cliente gamer", groups: "gamer", password: "{{ 'ChangeMe123' | password_hash('sha512') }}" }
+      - { name: "cliente02", comment: "cliente gamer", groups: "gamer", password: "{{ 'ChangeMe123' | password_hash('sha512') }}" }
+
+  tasks:
+    - name: Crear grupo 'estudiantes'
+      ansible.builtin.group:
+        name: estudiantes
+        state: present
+
+    - name: Crear usuarios desde la lista
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        comment: "{{ item.comment }}"
+        groups: "{{ item.groups }}"
+        password: "{{ item.password }}"
+        shell: /bin/bash
+        create_home: yes
+      loop: "{{ usuarios }}"
+
+    - name: Forzar cambio de contraseña al primer login (opcional)
+      ansible.builtin.command:
+        cmd: chage -d 0 {{ item.name }}
+      loop: "{{ usuarios }}"
+      ignore_errors: yes

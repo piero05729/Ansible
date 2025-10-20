@@ -1,0 +1,115 @@
+---
+# ========================================
+# CONFIGURACIÓN DE RED PARA GAME CENTER
+# ========================================
+- name: Configurar red del servidor Ubuntu (192.168.1.100)
+  hosts: servidor
+  become: yes
+  tasks:
+    - name: Configurar IP estática del servidor
+      ansible.builtin.copy:
+        dest: /etc/netplan/01-netcfg.yaml
+        content: |
+          network:
+            version: 2
+            ethernets:
+              enp0s3:  # Cambia por tu interfaz de red
+                dhcp4: no
+                addresses:
+                  - 192.168.1.100/24
+                gateway4: 192.168.1.1
+                nameservers:
+                  addresses: [8.8.8.8, 8.8.4.4]
+        owner: root
+        group: root
+        mode: '0644'
+      notify: aplicar_netplan
+
+    - name: Habilitar IP forwarding para que actúe como gateway
+      ansible.builtin.sysctl:
+        name: net.ipv4.ip_forward
+        value: '1'
+        state: present
+        reload: yes
+
+    - name: Instalar iptables-persistent para reglas de firewall
+      ansible.builtin.apt:
+        name: iptables-persistent
+        state: present
+        update_cache: yes
+
+    - name: Configurar NAT para PCs clientes
+      ansible.builtin.iptables:
+        table: nat
+        chain: POSTROUTING
+        out_interface: enp0s3  # int hacia el internet
+        jump: MASQUERADE
+      notify: guardar_iptables
+
+  handlers:
+    - name: aplicar_netplan
+      ansible.builtin.command: netplan apply
+
+    - name: guardar_iptables
+      ansible.builtin.shell: iptables-save > /etc/iptables/rules.v4
+
+---
+- name: Configurar PC Admin (192.168.1.101)
+  hosts: admin
+  become: yes
+  tasks:
+    - name: Configurar IP estática PC Admin
+      ansible.builtin.copy:
+        dest: /etc/netplan/01-netcfg.yaml
+        content: |
+          network:
+            version: 2
+            ethernets:
+              enp0s3:  # Cambia por tu interfaz de red
+                dhcp4: no
+                addresses:
+                  - 192.168.1.101/24
+                gateway4: 192.168.1.100  # Servidor como gateway
+                nameservers:
+                  addresses: [8.8.8.8, 8.8.4.4]
+        owner: root
+        group: root
+        mode: '0644'
+      notify: aplicar_netplan_admin
+
+  handlers:
+    - name: aplicar_netplan_admin
+      ansible.builtin.command: netplan apply
+
+---
+- name: Configurar PCs Clientes
+  hosts: clientes
+  become: yes
+  tasks:
+    - name: Configurar IP estática para clientes
+      ansible.builtin.template:
+        src: netplan-cliente.j2
+        dest: /etc/netplan/01-netcfg.yaml
+        owner: root
+        group: root
+        mode: '0644'
+      notify: aplicar_netplan_cliente
+
+    - name: Crear template para netplan de clientes
+      ansible.builtin.copy:
+        dest: /tmp/netplan-cliente.j2
+        content: |
+          network:
+            version: 2
+            ethernets:
+              enp0s3:  # Cambia por tu interfaz de red
+                dhcp4: no
+                addresses:
+                  - {{ ansible_host }}/24
+                gateway4: 192.168.1.100  # Servidor como gateway
+                nameservers:
+                  addresses: [8.8.8.8, 8.8.4.4]
+
+  handlers:
+    - name: aplicar_netplan_cliente
+      ansible.builtin.command: netplan apply
